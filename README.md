@@ -1,30 +1,46 @@
 # ForwardPhi
 
-Code for [Forward Shapley Scoring for Non-Myopic Active Feature Acquisition](https://neurips.cc/virtual/2026/poster/149516), Guoliang Xu, NeurIPS 2026.
+Exact Forward Shapley feature acquisition scores from Section 3.2 of
+[Forward Shapley Scoring for Non-Myopic Active Feature Acquisition](https://neurips.cc/virtual/2026/poster/149516)
+(Guoliang Xu, NeurIPS 2026).
 
-Greedy acquisition asks which measurement tells us the most **now**. Forward Shapley scores a measurement by how much it contributes alongside other measurements that still fit the budget. Both methods reveal one value at a time and score the remaining options again after each observation.
+Greedy scores a measurement by what it tells us on its own. ForwardPhi
+considers sets of measurements that fit the remaining budget. Within each
+set, a candidate receives its average marginal contribution over all
+orders. Its action score is the highest such credit across feasible sets
+containing it, including the singleton set.
 
-## Try a small experiment
+## Use
 
-The example generates a task with two features that are informative together and three weakly informative decoys. It compares a simplified ForwardPhi scorer with exact one-step Greedy and random acquisition.
+Install with `python -m pip install .` (Python 3.10+, no runtime dependencies).
+Supply unmeasured action IDs, the number of queries left, and a function
+that returns a set's expected information gain in bits:
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-python -m pytest -q
-python scripts/run_scm_smoke.py --benchmarks pair_d3 --trials 10 --seeds 0
+```python
+from forwardphi import forward_scores
+
+scores = forward_scores(unmeasured_actions, queries_left, expected_information)
+if scores:
+    next_action = max(scores, key=scores.get)
 ```
 
-The script prints accuracy for each method. Ten cases check the installation. Use `--help` for seed, trial and CSV options. The example adds the clipped Shapley residual directly to one-step information gain. The paper's SCM/BN experiments also weight that residual by the fraction of information supplied jointly (Appendix L). Use this example to follow how queries are chosen, not to reproduce the main SCM/BN table. The Python import and CLI method name remain `forward_saci`.
+`expected_information(S)` takes a frozenset of action IDs. Compute it from
+your model conditioned on what you have already observed: target entropy
+now minus expected target entropy after observing S. Average over possible
+values; do not give the scorer the hidden values of the current case.
+Reveal only the selected action, update the model's conditional belief,
+and score again.
 
-## What's here
+## Scope
 
-- [Scoring](src/forward_saci/scoring.py): one-step information gain, Shapley values and the budget-limited residual scorer.
-- [Acquisition loop](src/forward_saci/agents.py): score the remaining measurements, reveal one value, and repeat.
-- [Synthetic tasks](src/forward_saci/synthetic.py): noisy R4 parity, paired-evidence tasks and controls.
-- [Reproduce the known-model CUBE-NM result](afabench_overlay/README.md): generate the test split and run the context-retained Monte Carlo scorer from Table 2. This uses a separate AFABench installation.
+This is an exhaustive reference implementation for small candidate pools.
+With an empty completion allowed and residual weight one, the paper's
+exact raw and residual forms give the same action score. The sampled
+CUBE-NM and gated SCM/BN implementations in the experiments use different
+approximations. This repository contains only the core rule, not the
+benchmarks or scripts for reproducing the paper's tables.
 
-This initial release covers the standalone synthetic probes and the known-model CUBE-NM integration. It does not include the fitted-GMM comparison or the five real-data experiments from the final paper.
+Version 0.2 exports `forwardphi.forward_scores`. The experimental
+`forward_saci` package from 0.1 is no longer included.
 
-The original project code is [MIT licensed](LICENSE). External software and data remain subject to their own licenses.
+[MIT license](LICENSE)
