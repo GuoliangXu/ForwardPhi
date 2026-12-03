@@ -66,13 +66,9 @@ class GreedyVOIAgent(AcquisitionAgent):
 
 @dataclass
 class ForwardSACIAgent(AcquisitionAgent):
-    """Forward-SACI acquisition score for SCM/BN probes.
+    """Add the clipped Shapley residual to a feature's immediate information gain.
 
-    The action score is immediate exact VOI plus a belief-conditional,
-    budget-truncated Forward Shapley residual term.  This mirrors the paper's
-    mechanism-probe setting; the AFABench CUBE-NM overlay contains the
-    benchmark-specific Monte Carlo Forward Shapley implementation used for the
-    external benchmark result.
+    This teaching example omits the joint-information gate from Appendix L.
     """
 
     residual_weight: float = 1.0
@@ -111,7 +107,7 @@ def run_episode(
     budget: int,
     rng: np.random.Generator,
 ) -> EpisodeResult:
-    """Run one fixed-budget acquisition episode and posterior-MAP commit."""
+    """Use the query budget, then predict the most likely label."""
 
     latent_case = bn.sample()
     observations: dict[str, int] = {}

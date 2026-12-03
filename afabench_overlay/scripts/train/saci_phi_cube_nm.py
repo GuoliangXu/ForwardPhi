@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import hydra
 import torch
-from omegaconf import DictConfig, OmegaConf
+from omegaconf import DictConfig
 
 from afabench.common.bundle import load_bundle, save_bundle
 from afabench.common.initializers.utils import get_afa_initializer_from_config
@@ -30,15 +30,13 @@ def _cfg_get(cfg: DictConfig, key: str, default: Any = None) -> Any:  # noqa: AN
     config_name="config",
 )
 def main(cfg: DictConfig) -> None:
-    log.debug(cfg)
     set_seed(cfg.seed)
     torch.set_float32_matmul_precision("medium")
 
     if cfg.use_wandb:
         run = initialize_wandb_run(
-            cfg=cast(
-                "dict[str, Any]", OmegaConf.to_container(cfg, resolve=True)
-            ),
+            cfg={k: cfg.get(k) for k in ("seed", "hard_budget", "score_variant",
+                                         "mc_coalitions", "mc_value_samples")},
             job_type="training",
             tags=["saci_phi_cube_nm"],
         )
@@ -114,7 +112,6 @@ def main(cfg: DictConfig) -> None:
         path=Path(cfg.save_path),
         metadata={
             "dataset_class_name": dataset_manifest["class_name"],
-            "train_dataset_bundle_path": cfg.train_dataset_bundle_path,
             "seed": cfg.seed,
             "hard_budget": cfg.hard_budget,
             "forward_weight": cfg.forward_weight,
@@ -129,16 +126,12 @@ def main(cfg: DictConfig) -> None:
             "mc_candidate_pool_strategy": _cfg_get(
                 cfg, "mc_candidate_pool_strategy", "proxy"
             ),
-            "mc_cache_path": _cfg_get(cfg, "mc_cache_path", None),
             "initializer_class_name": cfg.initializer.class_name,
             "unmasker_class_name": cfg.unmasker.class_name,
-            "note": (
-                "CUBE-NM AFABench method using the benchmark generative "
-                "SCM and forward SACI-Phi action scoring."
-            ),
+            "note": "Known-model CUBE-NM scorer.",
         },
     )
-    log.info("SACI-Phi CUBE-NM method saved to %s", cfg.save_path)
+    log.info("Saved the CUBE-NM scorer.")
 
     if run is not None:
         run.finish()

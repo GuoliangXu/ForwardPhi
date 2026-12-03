@@ -1,11 +1,4 @@
-"""Small exact-inference discrete Bayesian-network backend.
-
-This file is intentionally self-contained for the artifact.  It supports the
-SCM/BN mechanism probes used in the paper without requiring pgmpy or external
-BN repositories.  Larger public-BN experiments in the paper were run with the
-pgmpy adapter in the research code; this artifact keeps the fast mechanism
-checks reproducible out of the box.
-"""
+"""Exact inference for the small Bayesian networks in the synthetic examples."""
 
 from __future__ import annotations
 

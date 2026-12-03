@@ -116,12 +116,7 @@ def forward_shapley_residual_score(
     exhaustive_sets_max: int = 64,
     aggregation: str = "max",
 ) -> float:
-    """Belief-conditional budget-truncated Forward Shapley residual.
-
-    The score is computed before observing the action value.  It asks how much
-    residual Shapley contribution the candidate action can receive inside
-    budget-feasible future evidence completions.
-    """
+    """Estimate a feature's credit beyond its singleton value using simulated observations."""
     if aggregation not in {"max", "mean"}:
         raise ValueError("aggregation must be 'max' or 'mean'")
     slots = max(int(remaining_budget) - 1, 0)

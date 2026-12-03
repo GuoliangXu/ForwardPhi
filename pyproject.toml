@@ -12,8 +12,6 @@ license = { text = "MIT" }
 authors = [{ name = "Guoliang Xu" }]
 dependencies = [
   "numpy>=1.24",
-  "pandas>=2.0",
-  "scipy>=1.10",
 ]
 
 [project.optional-dependencies]
@@ -28,3 +26,6 @@ afabench = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

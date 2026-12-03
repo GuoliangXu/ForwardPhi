@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -64,16 +65,7 @@ def _entropy_bits(probs: torch.Tensor) -> torch.Tensor:
 
 
 class SaciPhiCubeNMAFAMethod(AFAMethod):
-    """
-    Forward-SACI-Phi method for the official CUBE-NM benchmark.
-
-    The method follows the AFABench ``AFAMethod`` interface and uses the
-    CUBE-NM generative model as its SCM.  The context action has no immediate
-    label information because context is independent of the label, but it has
-    high forward value because it determines which feature block can carry
-    label evidence.  This is the CUBE-NM analogue of SACI-Phi's forward
-    set-level evidence credit.
-    """
+    """Known-model CUBE-NM scorer. The context action helps identify the informative block."""
 
     _class_version = "0.1.0"
 
@@ -178,7 +170,7 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
 
     def _make_mc_cache_manifest(self) -> dict[str, object]:
         return {
-            "version": 1,
+            "version": 2,
             "score_variant": self.score_variant,
             "n_contexts": self.n_contexts,
             "n_classes": self.n_classes,
@@ -353,12 +345,6 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
         joint = self._joint_log_posterior(masked_features, feature_mask).exp()
         return joint.sum(dim=2)
 
-    def _label_entropy(
-        self,
-        masked_features: torch.Tensor,
-        feature_mask: torch.Tensor,
-    ) -> torch.Tensor:
-        return _entropy_bits(self._label_posterior(masked_features, feature_mask))
 
     def _state_cache_key(
         self,
@@ -375,100 +361,9 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
             "values": values,
             "selected": selected,
         }
-        return json.dumps(payload, sort_keys=True, separators=(",", ":"))
-
-    def _sample_normal(self, mean: float, std: float) -> float:
-        return float(torch.randn((), generator=self._rng).item() * float(std) + mean)
-
-    def _reveal_selection_sample(
-        self,
-        *,
-        masked_features: torch.Tensor,
-        feature_mask: torch.Tensor,
-        row: int,
-        selection: int,
-        ctx: int,
-        label: int,
-        codes: torch.Tensor,
-    ) -> None:
-        if selection == 0:
-            for k in range(self.n_contexts):
-                mean = 1.0 if k == ctx else 0.0
-                masked_features[row, k] = self._sample_normal(
-                    mean,
-                    self.context_feature_std,
-                )
-                feature_mask[row, k] = True
-            return
-
-        feature_offset = selection - 1
-        block = feature_offset // self.block_size
-        position = feature_offset % self.block_size
-        feature_idx = self.n_contexts + feature_offset
-        if block == ctx:
-            mean_tensor, std = self._informative_mean(
-                label=label,
-                position=position,
-                codes=codes,
-                device=torch.device("cpu"),
-            )
-            mean = float(mean_tensor.item())
-        else:
-            mean = self.non_informative_feature_mean
-            std = self.non_informative_feature_std
-        masked_features[row, feature_idx] = self._sample_normal(mean, std)
-        feature_mask[row, feature_idx] = True
-
-    def _mc_expected_utility(
-        self,
-        *,
-        masked_features: torch.Tensor,
-        feature_mask: torch.Tensor,
-        selections: tuple[int, ...],
-    ) -> float:
-        if not selections:
-            return 0.0
-
-        base_features = masked_features.detach().cpu().view(1, -1)
-        base_mask = feature_mask.detach().cpu().view(1, -1)
-        base_entropy = float(self._label_entropy(base_features, base_mask).item())
-        joint_probs = self._joint_log_posterior(base_features, base_mask).exp()
-        flat_probs = joint_probs.reshape(-1).clamp_min(0)
-        flat_probs = flat_probs / flat_probs.sum().clamp_min(1e-12)
-
-        n_samples = max(int(self.mc_value_samples), 1)
-        latent_idx = torch.multinomial(
-            flat_probs.cpu(),
-            n_samples,
-            replacement=True,
-            generator=self._rng,
-        )
-        ctx_samples = torch.div(
-            latent_idx,
-            self.n_classes,
-            rounding_mode="floor",
-        )
-        label_samples = latent_idx % self.n_classes
-
-        sim_features = base_features.repeat(n_samples, 1)
-        sim_mask = base_mask.repeat(n_samples, 1)
-        codes = self._binary_codes(torch.device("cpu"))
-        for row in range(n_samples):
-            ctx = int(ctx_samples[row].item())
-            label = int(label_samples[row].item())
-            for selection in selections:
-                self._reveal_selection_sample(
-                    masked_features=sim_features,
-                    feature_mask=sim_mask,
-                    row=row,
-                    selection=int(selection),
-                    ctx=ctx,
-                    label=label,
-                    codes=codes,
-                )
-
-        posterior_entropy = self._label_entropy(sim_features, sim_mask).mean()
-        return max(base_entropy - float(posterior_entropy.item()), 0.0)
+        # Disk caches store a digest, not the observed feature values.
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(encoded).hexdigest()
 
     def _sample_predecessor_coalition(
         self,
@@ -861,11 +756,7 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
             class_separation.item() / max(avg_noise, 1e-12)
         )
 
-        # A small diversity term approximates forward set value: after one
-        # informative position has been acquired, remaining positions from the
-        # same context block are still useful when they cover different label
-        # code offsets.  This is intentionally deterministic and fixed, not a
-        # tuned validation parameter.
+        # The proxy rewards label-code offsets the observed positions do not cover.
         future = 0.0
         for label in range(self.n_classes):
             offsets_observed = set()
@@ -1002,10 +893,7 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
                 actions[row, 0] = int(score_row.argmax().item()) + 1
                 continue
 
-            # Selection index 0 reveals the CUBE-NM context group.  Its
-            # immediate label IG is zero, but its forward value is large because
-            # it gates all future block evidence.  This is the benchmark's
-            # intended non-myopic failure mode.
+            # Legacy proxy only: context is selection 0 (AFABench action 1).
             if (
                 self.score_variant == "forward"
                 and (available == 0).any()
@@ -1076,9 +964,6 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
                 "mc_candidate_pool_size": self.mc_candidate_pool_size,
                 "mc_force_context_in_pool": self.mc_force_context_in_pool,
                 "mc_candidate_pool_strategy": self.mc_candidate_pool_strategy,
-                "mc_cache_path": self.mc_cache_path,
-                "mc_cache_read": self.mc_cache_read,
-                "mc_cache_write": self.mc_cache_write,
             },
             path / "method.pt",
         )
@@ -1087,19 +972,14 @@ class SaciPhiCubeNMAFAMethod(AFAMethod):
     @classmethod
     @override
     def load(cls, path: Path, device: torch.device) -> Self:
-        data = torch.load(path / "method.pt")
+        data = torch.load(path / "method.pt", map_location=device)
+        data.pop("mc_cache_path", None)  # Ignore machine-local paths in old bundles.
         return cls(device=device, **data)
 
 
 @final
 class SaciPhiCubeNMRLActorAFAMethod(SaciPhiCubeNMAFAMethod):
-    """
-    Learned SACI-Phi actor for CUBE-NM.
-
-    Prediction uses the CUBE-NM SCM posterior. Acquisition uses a saved actor
-    network trained by group-relative policy gradients with Forward-SACI
-    state-action credit.
-    """
+    """Learned acquisition policy with the CUBE-NM posterior as predictor."""
 
     _class_version = "0.1.0"
 
@@ -1223,9 +1103,6 @@ class SaciPhiCubeNMRLActorAFAMethod(SaciPhiCubeNMAFAMethod):
                 "mc_candidate_pool_size": self.mc_candidate_pool_size,
                 "mc_force_context_in_pool": self.mc_force_context_in_pool,
                 "mc_candidate_pool_strategy": self.mc_candidate_pool_strategy,
-                "mc_cache_path": self.mc_cache_path,
-                "mc_cache_read": self.mc_cache_read,
-                "mc_cache_write": self.mc_cache_write,
                 "hidden_units": self.hidden_units,
                 "actor_state_dict": {
                     key: value.cpu()
@@ -1240,6 +1117,7 @@ class SaciPhiCubeNMRLActorAFAMethod(SaciPhiCubeNMAFAMethod):
     @override
     def load(cls, path: Path, device: torch.device) -> Self:
         data = torch.load(path / "method.pt", map_location=device)
+        data.pop("mc_cache_path", None)
         actor_state_dict = data.pop("actor_state_dict")
         return cls(
             device=device,

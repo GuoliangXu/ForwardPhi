@@ -1,4 +1,4 @@
-"""Forward-SACI artifact package."""
+"""ForwardPhi synthetic acquisition examples."""
 
 from .agents import ForwardSACIAgent, GreedyVOIAgent, RandomAgent
 from .bn import DiscreteBN

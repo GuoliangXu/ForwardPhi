@@ -81,7 +81,7 @@ def _std(values: list[float]) -> float:
 def _ci95(values: list[float]) -> float:
     if len(values) < 2:
         return 0.0
-    # t critical for df=4; adequate for the planned five-seed ablation table.
+    # Five runs use Student's t with four degrees of freedom; others use a normal approximation.
     tcrit = 2.776 if len(values) == 5 else 1.96
     return tcrit * _std(values) / math.sqrt(len(values))
 

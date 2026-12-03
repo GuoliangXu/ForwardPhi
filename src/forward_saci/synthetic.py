@@ -1,4 +1,4 @@
-"""Synthetic SCM/BN mechanism probes used by the artifact."""
+"""Synthetic Bayesian networks for testing feature acquisition."""
 
 from __future__ import annotations
 

@@ -1,11 +1,11 @@
 import gc
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import hydra
 import torch
-from omegaconf import DictConfig, OmegaConf
+from omegaconf import DictConfig
 from torch.distributions import Categorical
 from torch.utils.data import DataLoader
 
@@ -236,7 +236,9 @@ def main(cfg: DictConfig) -> None:
 
     if cfg.use_wandb:
         run = initialize_wandb_run(
-            cfg=cast("dict[str, Any]", OmegaConf.to_container(cfg, resolve=True)),
+            cfg={k: cfg.get(k) for k in ("seed", "hard_budget", "score_variant",
+                                         "mc_coalitions", "mc_value_samples",
+                                         "epochs", "lr", "batch_size")},
             job_type="training",
             tags=["saci_phi_cube_nm_rl"],
         )
@@ -332,7 +334,6 @@ def main(cfg: DictConfig) -> None:
         path=Path(cfg.save_path),
         metadata={
             "dataset_class_name": dataset_manifest["class_name"],
-            "train_dataset_bundle_path": cfg.train_dataset_bundle_path,
             "seed": cfg.seed,
             "hard_budget": cfg.hard_budget,
             "forward_weight": cfg.forward_weight,
@@ -347,7 +348,6 @@ def main(cfg: DictConfig) -> None:
             "mc_candidate_pool_strategy": cfg.get(
                 "mc_candidate_pool_strategy", "proxy"
             ),
-            "mc_cache_path": cfg.get("mc_cache_path", None),
             "epochs": cfg.epochs,
             "batch_size": cfg.batch_size,
             "lr": cfg.lr,
@@ -365,14 +365,10 @@ def main(cfg: DictConfig) -> None:
             "credit_normalize": cfg.get("credit_normalize", False),
             "initializer_class_name": cfg.initializer.class_name,
             "unmasker_class_name": cfg.unmasker.class_name,
-            "note": (
-                "CUBE-NM AFABench SACI-Phi RL actor trained with "
-                "group-relative final-accuracy advantage plus Forward-SACI "
-                "state-action credit."
-            ),
+            "note": "Optional learned acquisition policy for CUBE-NM.",
         },
     )
-    log.info("SACI-Phi RL actor saved to %s", cfg.save_path)
+    log.info("Saved the CUBE-NM actor.")
 
     if run is not None:
         run.finish()

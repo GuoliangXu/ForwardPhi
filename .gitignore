@@ -6,7 +6,16 @@ __pycache__/
 build/
 dist/
 outputs/
+/AFABench/
 .DS_Store
 .env
+.env.*
+!.env.example
 *.pem
 *.key
+*.bundle/
+*.pt
+*.pth
+*.manifest.json
+wandb/
+extra/logs/
