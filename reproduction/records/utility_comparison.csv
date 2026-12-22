@@ -1,0 +1,13 @@
+benchmark,method,n_trials,n_seeds,per_seed
+r4_parity,forward_phi_residual,100,5,0.910;0.920;0.910;0.900;0.910
+r4_parity,max_utility_completion,100,5,0.920;0.870;0.890;0.890;0.870
+pair_d3,forward_phi_residual,100,5,0.700;0.700;0.700;0.700;0.700
+pair_d3,max_utility_completion,100,5,0.700;0.700;0.700;0.700;0.700
+pair_d4,forward_phi_residual,100,5,0.700;0.700;0.700;0.700;0.700
+pair_d4,max_utility_completion,100,5,0.700;0.700;0.700;0.700;0.700
+pair_d6,forward_phi_residual,100,5,0.730;0.730;0.730;0.730;0.730
+pair_d6,max_utility_completion,100,5,0.730;0.730;0.730;0.730;0.730
+deep_chain_n6,forward_phi_residual,100,5,0.590;0.590;0.590;0.590;0.590
+deep_chain_n6,max_utility_completion,100,5,0.590;0.590;0.590;0.590;0.590
+strong_confounded,forward_phi_residual,100,5,0.750;0.720;0.800;0.750;0.720
+strong_confounded,max_utility_completion,100,5,0.770;0.750;0.770;0.770;0.780

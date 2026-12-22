@@ -31,14 +31,33 @@ values; do not give the scorer the hidden values of the current case.
 Reveal only the selected action, update the model's conditional belief,
 and score again.
 
+## Paper experiments
+
+The [reproduction guide](reproduction/README.md) covers the SCM and Bayesian
+network environments, baseline adapters, synergy calculations and table scripts.
+The [CUBE-NM guide](afabench_overlay/README.md) uses a separate AFABench checkout.
+The experiments have their own dependencies. Installing the core package
+does not install them.
+
+To rebuild the statistics from the published runs:
+
+```bash
+python -m pip install numpy pandas scipy
+python reproduction/tables.py
+```
+
+This command reads aggregate and per-run records, not individual examples.
+For new comparisons the adapter runner uses disjoint case seeds. See the
+[seed protocol](reproduction/README.md#adapter-seeds) before interpreting
+the recorded fitted-adapter results.
+
 ## Scope
 
 This is an exhaustive reference implementation for small candidate pools.
 With an empty completion allowed and residual weight one, the paper's
 exact raw and residual forms give the same action score. The sampled
 CUBE-NM and gated SCM/BN implementations in the experiments use different
-approximations. This repository contains only the core rule, not the
-benchmarks or scripts for reproducing the paper's tables.
+approximations. Their code lives outside the installed package.
 
 Version 0.2 exports `forwardphi.forward_scores`. The experimental
 `forward_saci` package from 0.1 is no longer included.

@@ -1,0 +1,36 @@
+hydra:
+  searchpath:
+    - file://extra/conf
+    - file://extra/conf/global
+
+defaults:
+  - hydra: custom
+  - /components/initializers@initializer: ???
+  - /components/unmaskers@unmasker: ???
+  - _self_
+  - optional experiment@_global_: ???
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+  - override hydra/launcher: custom_slurm
+
+train_dataset_bundle_path: ???
+val_dataset_bundle_path: ???
+classifier_bundle_path: null
+save_path: ???
+
+hard_budget: null
+forward_weight: 1.0
+score_variant: forward
+mc_coalitions: 32
+mc_value_samples: 64
+mc_seed: null
+mc_candidate_pool_size: null
+mc_force_context_in_pool: true
+mc_candidate_pool_strategy: proxy
+mc_cache_path: null
+mc_cache_read: true
+mc_cache_write: true
+device: cpu
+seed: 42
+use_wandb: false
+smoke_test: false

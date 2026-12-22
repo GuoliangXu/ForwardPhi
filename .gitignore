@@ -19,3 +19,7 @@ outputs/
 *.manifest.json
 wandb/
 extra/logs/
+/reproduction/data/
+/reproduction/results/
+/reproduction/.ruff_cache/
+/afabench_overlay/outputs/

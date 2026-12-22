@@ -1,0 +1,9 @@
+# Tested with Python 3.11. Use the separate upstream environment for CUBE-NM.
+numpy==1.26.4
+pandas==1.5.3
+scipy==1.15.3
+networkx==3.6.1
+scikit-learn==1.5.2
+pgmpy==1.0.0
+torch==2.6.0
+xlrd==2.0.2

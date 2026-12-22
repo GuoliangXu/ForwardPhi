@@ -1,0 +1,7 @@
+condition,n_examples,mean_acquisition_actions,exact_accuracy
+context_only,200,1.0,0.1
+theorem_policy_b4,200,3.165,0.45
+label_dependent_three_upper_bound,200,4.0,0.76
+true_context_full_block,200,11.0,0.845
+all_features,200,51.0,0.845
+noiseless_theorem_statement,8,3.25,1.0

@@ -1,0 +1,6 @@
+source,agent,correct,cases,queries
+interaction,random,66,99,297
+interaction,greedy_voi,68,99,297
+interaction,mcts,66,99,297
+interaction,saci_phi_interaction,66,99,297
+raw,saci_phi,69,99,297

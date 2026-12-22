@@ -1,0 +1,9 @@
+method,accuracy
+AACO + classifier,0.225
+PermutationStatic/PT-S,0.16
+Covert2023/GDFS-DG,0.135
+Gadgil2023/DIME-DG,0.105
+RandomDummy,0.1
+SequentialDummy,0.1
+kachuee2019,0.235
+zannone2019,0.16
