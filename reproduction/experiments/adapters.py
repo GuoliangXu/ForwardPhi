@@ -726,7 +726,9 @@ def main() -> None:
     )
     parser.add_argument("--train-seeds", type=int, default=3)
     parser.add_argument(
+        "--legacy-seeds",
         "--paper-seeds",
+        dest="legacy_seeds",
         action="store_true",
         help="Replay the original seed schedule, which overlaps training and evaluation.",
     )
@@ -757,9 +759,9 @@ def main() -> None:
         default="results/saci_phi/saci_phi_literature_baselines_summary.csv",
     )
     args = parser.parse_args()
-    if args.paper_seeds:
+    if args.legacy_seeds:
         print(
-            "Paper replay: evaluation block 0 reuses training case seeds for fitted adapters.",
+            "Legacy replay: evaluation block 0 reuses training case seeds for fitted adapters.",
             file=sys.stderr,
         )
 
@@ -803,7 +805,7 @@ def main() -> None:
                         train_size=args.train_samples,
                         eval_count=args.eval_seeds,
                         eval_size=args.eval_trials,
-                        paper_seeds=args.paper_seeds,
+                        paper_seeds=args.legacy_seeds,
                     )
                     e0 = time.time()
                     acc, q = evaluate_policy_model(
@@ -820,7 +822,7 @@ def main() -> None:
                         train_seed=train_seed,
                         eval_seed_idx=eval_seed_idx,
                         case_seed_start=seed_base,
-                        schedule="paper" if args.paper_seeds else "disjoint",
+                        schedule="legacy" if args.legacy_seeds else "disjoint",
                         accuracy=acc,
                         avg_queries=q,
                         train_seconds=train_seconds,

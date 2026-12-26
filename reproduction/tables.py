@@ -118,7 +118,14 @@ def cube_tables(read):
 
 def mechanism_tables(read):
     direct = summarize(read("direct"), ["benchmark", "method"])
-    adapters = summarize(read("adapters"), ["benchmark", "method"])
+    runs = read("adapters")
+    if "schedule" not in runs or not runs.schedule.eq("disjoint").all():
+        raise ValueError(
+            "Use adapter records with disjoint training and evaluation seeds."
+        )
+    if runs.duplicated(["benchmark", "method", "train_seed", "eval_seed_idx"]).any():
+        raise ValueError("Duplicate adapter evaluation batch.")
+    adapters = summarize(runs, ["benchmark", "method"])
     corrected = read("bn_synergy")
     syn = read("synthetic_synergy").set_index("benchmark").max_synergy
     exact = corrected.set_index("benchmark").exact_full_observable_syn_b
@@ -324,8 +331,6 @@ if __name__ == "__main__":
     parser.add_argument("--records", type=Path, default=HERE / "records")
     parser.add_argument("--output", type=Path, default=HERE / "outputs" / "tables")
     args = parser.parse_args()
-    print(
-        "Recomputing statistics from recorded runs, not retraining. See README.md for adapter seed overlap."
-    )
+    print("Recomputing table statistics from recorded runs.")
     generate(args.records, args.output)
     print("CSV tables:", args.output)

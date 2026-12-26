@@ -43,8 +43,8 @@ for m in 32 64; do
   python -m scripts.eval.cube_protocols --variants one_step_forced_pool6 --mc-value-samples "$m" --output-dir "outputs/m$m"
 done
 python -m scripts.eval.forward_phi_data_driven
-python -m scripts.eval.forward_phi_shared_latent_gmm --component-selection validation_feature_log_likelihood --score-kind acquisition --output-dir outputs/gmm_forward
-python -m scripts.eval.forward_phi_shared_latent_gmm --component-selection validation_feature_log_likelihood --score-kind singleton --output-dir outputs/gmm_greedy
+python -m scripts.eval.forward_phi_shared_latent_gmm --component-selection validation_feature_log_likelihood --shrinkage 1.0 --score-kind acquisition --output-dir outputs/gmm_forward
+python -m scripts.eval.forward_phi_shared_latent_gmm --component-selection validation_feature_log_likelihood --shrinkage 1.0 --score-kind singleton --output-dir outputs/gmm_greedy
 for criterion in train_bic train_aic validation_accuracy; do
   python -m scripts.eval.forward_phi_fully_learned_gmm --component-selection "$criterion" --output-dir "outputs/$criterion"
 done
@@ -54,8 +54,9 @@ The first sweep varies predecessor samples with 128 predictive draws. The
 second varies predictive draws with 16 predecessors. The retained and blind
 shortlists contain six actions. The blind full pool starts with all 51 actions.
 The class-conditional mixture fits are separate diagnostics, not the shared
-model used in Table 3B. The shared model uses a label-independent context
-emission and validation feature likelihood. Test labels are used to measure
+model used in Table 3B. Both acquisition rules use shrinkage 1.0, a
+label-independent context emission and validation feature likelihood for
+component selection. Test labels are used to measure
 accuracy and for the explicitly label-informed diagnostic, not as policy inputs.
 
 For Tables 2 and 7, the official baseline and optional actor rows in

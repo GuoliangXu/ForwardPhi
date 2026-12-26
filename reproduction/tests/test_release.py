@@ -6,13 +6,46 @@ import unittest
 
 import pandas as pd
 
-from experiments.adapters import evaluation_start
+from experiments.adapters import evaluation_start, get_bench_cfg
 from experiments.exact import SETS, credit_rows
 from experiments.policies import build_specs
 from tables import HERE, generate, paired
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_adapter_records(self):
+        rows = pd.read_csv(HERE / "records" / "adapters.csv")
+        self.assertEqual(rows.groupby(["benchmark", "method"]).ngroups, 47)
+        self.assertEqual(len(rows), 323)
+        self.assertEqual(rows.eval_trials.sum(), 88900)
+        self.assertTrue(rows.schedule.eq("disjoint").all())
+        for name, task in rows.groupby("benchmark"):
+            base = get_bench_cfg(name)["eval_seed"]
+            n = task.train_seed.nunique()
+            samples, trials = (3000, 300) if n == 3 else (2000, 200)
+            self.assertEqual(set(task.train_samples), {samples})
+            self.assertEqual(set(task.eval_trials), {trials})
+            expected = {
+                (i, j): evaluation_start(
+                    base,
+                    i,
+                    j,
+                    train_count=n,
+                    train_size=samples,
+                    eval_count=n,
+                    eval_size=trials,
+                )
+                for i in range(n)
+                for j in range(n)
+            }
+            for method, data in task.groupby("method"):
+                actual = {
+                    (r.train_seed, r.eval_seed_idx): r.case_seed_start
+                    for r in data.itertuples()
+                }
+                self.assertEqual(actual, expected, (name, method))
+                self.assertEqual(len(data), len(expected))
+
     def test_disjoint_adapter_seeds(self):
         for count, size, trials in [(3, 3000, 300), (2, 2000, 200)]:
             train = {i * 1_000_000 + j for i in range(count) for j in range(size)}

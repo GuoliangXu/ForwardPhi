@@ -46,10 +46,8 @@ python -m pip install numpy pandas scipy
 python reproduction/tables.py
 ```
 
-This command reads aggregate and per-run records, not individual examples.
-For new comparisons the adapter runner uses disjoint case seeds. See the
-[seed protocol](reproduction/README.md#adapter-seeds) before interpreting
-the recorded fitted-adapter results.
+The command uses per-run summaries. The [adapter evaluations](reproduction/README.md#adapter-seeds)
+use separate random seeds to generate training and test cases.
 
 ## Scope
 

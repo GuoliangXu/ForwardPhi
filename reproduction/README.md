@@ -25,6 +25,8 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 export PYTHONHASHSEED=0
 export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+export LOKY_MAX_CPU_COUNT=1 NUMEXPR_NUM_THREADS=1
 python tables.py
 python -m unittest discover -s tests
 ```
@@ -54,7 +56,7 @@ within-seed differences. The output keeps more digits than the paper.
 | 13, 16, 21 | Hindsight policy experiments. The B=6 Greedy row of Table 21 is taken from the saved summary because its individual runs are missing. |
 | 14, 15 | Exact public BN comparisons and per-variable credit. The MC-16 values are the earlier estimates, not the values used in Table 4. |
 | 19, 23 | Recorded wall-clock measurements, including trained-policy means in 19a. Timing depends on hardware and caching. |
-| 20 | Weighted SAF counts only. The available runs are trained policies, with 10 simulations for MCTS. These counts do not establish a direct-scorer or MCTS-100 comparison. |
+| 20 | SAF counts across 99 answers. The Shapley rows evaluate trained policies. MCTS uses 10 simulations per query. |
 | 24, 25, 26 | Validation likelihoods, paired learned-model comparisons and model-selection runs. |
 | 28, 29 | Matched oracle and fitted TAN results, then a separate posterior approximation check. |
 | 30, 31 | Reused full-pool scores for the width sweep, then separate end-to-end Gas Sensor policies. |
@@ -100,14 +102,23 @@ recorded 0.903 on R4 for seed 0. Use the archived direct runs for the table.
 ACO, SEFA/STEN and DGAFA using the common BN interface. These are not the
 original authors' packages. ACO here uses an empirical data oracle.
 
-**New runs use disjoint training and evaluation case seeds.** In the
-historical runs, the first evaluation block reused the training seed range
-for GDFS, XRank and ACO. For the reported sizes this means 300 shared cases
-in the first of three synthetic evaluation blocks, and 200 in the first
-of two public-network blocks for fitted adapters. Treat their recorded
-scores as historical results, not fully held-out estimates. SEFA/STEN and
-DGAFA do not fit a model to that training sample. The direct scorer uses
-a separate evaluation.
+We generate training and evaluation cases independently. On each synthetic
+task we use three training or policy seeds and three evaluation batches
+of 300 cases per seed. On each public BN we use two seeds and two batches
+of 200 cases per seed. GDFS, XRank and ACO use 3,000 training cases per seed
+on synthetic tasks and 2,000 on public BNs when evaluated. SEFA/STEN and
+DGAFA use the same evaluation batches without fitting a policy to those
+training cases. The direct scorer and the hindsight policy have separate runs.
+
+[adapters.csv](records/adapters.csv) contains one row per evaluation batch.
+For each benchmark, all adapters use the same case seeds for a given
+training or policy seed and evaluation batch. The `case_seed_start` column
+is the first case seed. The next `eval_trials - 1` seeds are consecutive.
+The 47 method and task combinations cover 323 batches and 88,900 policy
+trajectories. The descriptive t intervals in Tables 4, 17 and 18 use the
+nine or four batch accuracies per row. Batches for a fitted policy share
+one training run. The tables round accuracy to three decimals, rounding
+an exact midpoint up (e.g. 0.8475 becomes 0.848).
 
 ```bash
 python -m experiments.adapters --benches r4_parity,pair_d3,pair_d4,deep_chain_n6,strong_confounded --methods gdfs_learned_cmi,xrank_style,aco_empirical_oracle,sefa_stochastic,dgafa_distribution --out-raw outputs/core_runs.csv --out-summary outputs/core.csv
@@ -115,10 +126,16 @@ python -m experiments.adapters --benches pair_d6 --methods xrank_style,sefa_stoc
 python -m experiments.adapters --benches child,insurance_top12,alarm_top12,win95pts_top12,hailfinder_top12 --methods xrank_style,aco_empirical_oracle,sefa_stochastic,dgafa_distribution --train-samples 2000 --train-seeds 2 --eval-seeds 2 --eval-trials 200 --out-raw outputs/bn_runs.csv --out-summary outputs/bn.csv
 ```
 
-Only for auditing the published seed schedule, append `--paper-seeds`
-and change the output paths. The run log records the schedule and the
-first evaluation case seed. For quick checks, start with one task and
-smaller trial counts. Do not compare a reduced run to the full table.
+Use the default schedule for these tables. The earlier release at `f60ea53`
+reused some training seeds during evaluation. Its schedule is available
+only for auditing via `--legacy-seeds` (formerly `--paper-seeds`).
+The table script accepts only records marked `disjoint`.
+For the adapter columns in Table 19A, we ran the following timing command
+separately, one method at a time:
+
+```bash
+python -m experiments.diagnostics --methods gdfs_learned_cmi,xrank_style,aco_empirical_oracle --lit-train-seeds 3 --eval-seeds 3 --eval-trials 300 --lit-train-samples 3000 --out-dir outputs/adapter_timing
+```
 
 ## Trained policies, timing and costs
 
