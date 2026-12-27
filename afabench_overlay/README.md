@@ -59,7 +59,7 @@ label-independent context emission and validation feature likelihood for
 component selection. Test labels are used to measure
 accuracy and for the explicitly label-informed diagnostic, not as policy inputs.
 
-For Tables 2 and 7, the official baseline and optional actor rows in
+For Tables 2 and 6, the official baseline and optional actor rows in
 [the recorded results](../reproduction/records/) are separate from these
 scorer commands. See the [upstream project](https://github.com/MachineLearning-DecisionMaking/AFABench)
 for the original training loops. The external model names

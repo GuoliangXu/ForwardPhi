@@ -24,12 +24,12 @@ PROBES = [
 ]
 
 
-def summarize(frame, keys, metrics=("accuracy",), *, normal=False):
+def summarize(frame, keys, metrics=("accuracy",)):
     """Use the sample SD, with one observation per seed or adapter seed pair."""
     groups = frame.groupby(keys, sort=False)
     n = groups.size()
     result = n.to_frame("n_runs")
-    factor = (1.96 if normal else t.ppf(0.975, n - 1)) / np.sqrt(n)
+    factor = t.ppf(0.975, n - 1) / np.sqrt(n)
     for metric in metrics:
         if not groups[metric].count().equals(n):
             raise ValueError(f"Missing values in {metric} for {keys}")
@@ -93,19 +93,21 @@ def cube_tables(read):
         [predictor, diff.drop(columns="model").assign(method="paired_difference")]
     )
     yield "03b", matched
-    yield "06_cube", summarize(read("cube_steps"), ["step"])
     yield (
-        "07",
+        "06",
         scores[(scores.method == reference) | scores.method.str.contains("actor")],
     )
-    yield "09", scores[scores.method.str.startswith("mc_shapley")]
-    proxy = variants[variants.method == reference].set_index("seed").accuracy
-    by_seed = default.pivot(index="seed", columns="variant", values="exact_accuracy")
-    yield "10", by_seed.assign(proxy_A=proxy).reset_index()
-    yield "11", main
-    yield "12", read("cube_gap")
-    yield "24", read("context")
-    yield "25", matched
+    yield "08", scores[scores.method.str.startswith("mc_shapley")]
+    diagnostics = main.groupby(["K", "M"])[
+        [
+            "correct_block_pct",
+            "informative_coordinates_mean",
+            "milliseconds_per_trajectory",
+        ]
+    ].mean()
+    yield "09", summarize(main, ["K", "M"], metrics).join(diagnostics, on=["K", "M"])
+    yield "10", read("cube_gap")
+    yield "22", matched
     fits = read("gmm_selection")
     fit_summary = summarize(fits, ["criterion"], metrics)
     components = (
@@ -113,7 +115,7 @@ def cube_tables(read):
         .groupby("criterion")
         .selected_components.agg(lambda col: ";".join(map(str, col)))
     )
-    yield "26", fit_summary.join(components, on="criterion")
+    yield "23", fit_summary.join(components, on="criterion")
 
 
 def mechanism_tables(read):
@@ -152,55 +154,84 @@ def mechanism_tables(read):
     rows["synergy_bits"] = synergy
     rows["delta_greedy"] = rows.forward_saci_phi - rows.greedy_voi
     yield "04", rows.reset_index()
-    yield "06_r4", summarize(read("r4_steps"), ["method", "step"])
     ablation = read("utility_comparison")
     repeats = ablation.assign(accuracy=ablation.per_seed.str.split(";")).explode(
         "accuracy"
     )
     repeats.accuracy = repeats.accuracy.astype(float)
-    yield "08", summarize(repeats, ["benchmark", "method", "n_trials"], normal=True)
-    yield "13", summarize(read("trained"), ["benchmark", "method"])
-    yield "14", corrected
-    yield "15", read("credit")
-    sampled = summarize(read("sampled"), ["benchmark", "method"])
-    score = sampled.pivot(index="benchmark", columns="method", values="accuracy")
-    sampled = sampled[sampled.method == "saci_phi_sampled"].set_index("benchmark")
+    yield "07", summarize(repeats, ["benchmark", "method", "n_trials"])
+    yield "11", summarize(read("trained"), ["benchmark", "method"])
+    yield "12", corrected.drop(columns="old_reported_syn_b").rename(
+        columns={
+            "exact_old_pool_syn_b": "top8_synergy_bits",
+            "exact_full_observable_syn_b": "evaluation_pool_synergy_bits",
+        }
+    )
+    yield "13", read("credit")
+    # For three training seeds report the observed spread, not a confidence interval.
+    runs = read("sampled")
+    if runs.duplicated(["benchmark", "method", "seed"]).any():
+        raise ValueError("Duplicate sampled-policy seed")
+    score = runs.groupby(["benchmark", "method"]).accuracy.mean().unstack()
+    sampled = (
+        runs[runs.method == "saci_phi_sampled"]
+        .groupby("benchmark", sort=False)
+        .agg(
+            budget=("budget", "first"),
+            n_runs=("seed", "size"),
+            accuracy=("accuracy", "mean"),
+            minimum=("accuracy", "min"),
+            maximum=("accuracy", "max"),
+        )
+    )
+    if not sampled.n_runs.eq(3).all():
+        raise ValueError("Expected three accuracy measurements per task")
     sampled["delta_greedy"] = sampled.accuracy - score.greedy_voi
     sampled["delta_grpo"] = sampled.accuracy - score.grpo_no_shapley
-    sampled["synergy_bits"] = synergy
-    yield "16", sampled.reset_index()
+    extra = read("sampled_extra_synergy").set_index("benchmark")
+    sampled["synergy_bits"] = pd.concat([synergy, extra.max_synergy]).loc[sampled.index]
+    yield "14", sampled.reset_index()
     public = summarize(read("public_policy"), ["benchmark", "method"])
-    yield "17", pd.concat([public, adapters[adapters.benchmark.isin(public.benchmark)]])
+    yield "15", pd.concat([public, adapters[adapters.benchmark.isin(public.benchmark)]])
     core = [name for name in PROBES[:6] if name != "pair_d6"]
     comparison = pd.concat([direct[direct.method == "forward_saci_phi"], adapters])
-    yield "18", comparison[comparison.benchmark.isin(core)]
-    yield "19a", read("runtime_trained")
+    yield "16", comparison[comparison.benchmark.isin(core)]
+    yield "17a", read("runtime_trained")
     saf = read("saf")
     yield (
-        "20",
+        "18",
         saf.assign(
             accuracy=saf.correct / saf.cases, avg_queries=saf.queries / saf.cases
         ),
     )
-    budgets = summarize(read("budget"), ["benchmark", "budget", "method"], normal=True)
-    # The B=6 Greedy run survives only in the original summary.
-    yield (
-        "21",
-        pd.concat(
-            [
-                budgets.assign(source="per_seed"),
-                read("budget_summary_only").assign(source="published_summary"),
-            ]
-        ),
+    budgets = summarize(read("budget"), ["benchmark", "budget", "method"])
+    # The B=6 Greedy run survives only as a mean and standard error.
+    saved = read("budget_summary_only")
+    saved["accuracy_ci95"] = t.ppf(0.975, saved.n_runs - 1) * saved.pop("accuracy_se")
+    yield "19", pd.concat(
+        [budgets.assign(source="per_seed"), saved.assign(source="saved_summary")]
     )
     scale = read("scaling")
+    scale = scale[
+        (
+            (scale.budget == 4)
+            & (scale.estimator == "exact")
+            & (scale.benchmark != "diabetes")
+        )
+        | (
+            scale.budget.isin([4, 16])
+            & (scale.permutations == 32)
+            & (scale.benchmark != "diabetes")
+        )
+        | ((scale.benchmark == "diabetes") & (scale.permutations == 16))
+    ].copy()
+    scale["ms"] = 1000 * scale.seconds
     group = scale.groupby(["benchmark", "budget", "estimator", "permutations"])
     yield (
-        "23",
+        "21",
         group.agg(
-            seconds=("seconds", "mean"),
+            ms_per_trajectory=("ms", "mean"),
             n=("seconds", "size"),
-            max_efficiency_error=("efficiency_error", "max"),
             mean_l1=("l1_error", "mean"),
             rank_corr=("rank_corr", "mean"),
         ).reset_index(),
@@ -212,17 +243,17 @@ def learned_tables(read):
     tab = summarize(real, ["protocol", "metric", "budget", "method"], ["score", "ms"])
     b3 = tab[tab.budget == 3]
     yield "05", b3[b3.protocol != "gas_6"]
-    yield "22", tab[tab.protocol.str.endswith("_tan")]
-    yield "27", b3
-    yield "27_pairs", paired(real[real.budget == 3], ["protocol", "metric"], ["score"])
+    yield "20", tab[tab.protocol.str.endswith("_tan")]
+    yield "24", b3
+    yield "24_pairs", paired(real[real.budget == 3], ["protocol", "metric"], ["score"])
     bn = read("learned_bn")
     bn["ms"] = bn.eval_seconds * 1000 / 300
     bn["protocol"] = bn.benchmark + "_" + bn.model_source
-    yield "28", summarize(bn, ["benchmark", "model_source", "budget", "method"])
+    yield "25", summarize(bn, ["benchmark", "model_source", "budget", "method"])
     particles = read("particles")
     particles["ms"] = particles.eval_seconds * 1000 / particles.eval_trials
     yield (
-        "29",
+        "26",
         summarize(
             particles,
             ["benchmark", "inference", "n_particles", "budget"],
@@ -252,7 +283,7 @@ def learned_tables(read):
             .assign(budget=5),
         ]
     )
-    yield "19b", times.groupby(["protocol", "method", "budget"]).ms.mean().reset_index()
+    yield "17b", times.groupby(["protocol", "method", "budget"]).ms.mean().reset_index()
     gas = read("gas_screening_widths_by_seed")
     widths = gas[
         (gas.shortlist_width.isin([6, 24, 64, 128]))
@@ -269,22 +300,22 @@ def learned_tables(read):
         .reset_index()
     )
     stats["recall_pct"] = 100 * stats.pop("recall")
-    yield "30", stats
+    yield "27", stats
     policy = read("gas_policy_by_seed")
     policy["ms"] = 1000 * policy.seconds_per_trajectory
-    yield "31", summarize(policy, ["budget", "policy"], ["accuracy", "ms"])
+    yield "28", summarize(policy, ["budget", "policy"], ["accuracy", "ms"])
 
 
 def cost_tables(read):
     hard = read("nonuniform_cost_by_seed")
     yield (
-        "32",
+        "29",
         summarize(
             hard, ["benchmark", "method"], ["accuracy", "avg_cost", "avg_queries"]
         ),
     )
     yield (
-        "32_pairs",
+        "29_pairs",
         paired(
             hard, ["benchmark"], ["accuracy"], "forward_phi_cost", "greedy_voi_per_cost"
         ),
@@ -293,13 +324,13 @@ def cost_tables(read):
     soft["cost_bits"] = soft.avg_queries * soft.cost_threshold
     metrics = ["accuracy", "avg_queries", "net_log_utility_bits"]
     yield (
-        "33",
+        "30",
         summarize(
             soft, ["benchmark", "cost_threshold", "method"], metrics + ["cost_bits"]
         ),
     )
     yield (
-        "34",
+        "31",
         paired(
             soft, ["benchmark", "cost_threshold"], metrics, "forward_phi", "greedy_voi"
         ),
@@ -311,6 +342,13 @@ def generate(source, output):
         return pd.read_csv(source / (name + ".csv"))
 
     output.mkdir(parents=True, exist_ok=True)
+    for name, record, key in [
+        ("02a", "r4_steps", "method"),
+        ("02b", "cube_steps", "variant"),
+    ]:
+        summarize(read(record), [key, "step"]).to_csv(
+            output / f"figure_{name}.csv", index=False, float_format="%.10g"
+        )
     for group in (cube_tables, mechanism_tables, learned_tables, cost_tables):
         for number, result in group(read):
             result.to_csv(

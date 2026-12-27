@@ -83,7 +83,7 @@ class ReleaseTests(unittest.TestCase):
             out = Path(tmp)
             generate(HERE / "records", out)
             numbers = {int(p.name[6:8]) for p in out.glob("table_*.csv")}
-            self.assertEqual(numbers, set(range(1, 35)))
+            self.assertEqual(numbers, set(range(1, 32)))
             for f in out.glob("table_*.csv"):
                 self.assertFalse(pd.read_csv(f).empty)
             direct = pd.read_csv(out / "table_04.csv").set_index("benchmark")
@@ -95,8 +95,57 @@ class ReleaseTests(unittest.TestCase):
             self.assertAlmostEqual(
                 held.loc["paired_difference", "exact_accuracy"], 0.172, places=3
             )
-            self.assertEqual(len(pd.read_csv(out / "table_21.csv")), 12)
-            self.assertEqual(len(pd.read_csv(out / "table_34.csv")), 8)
+            self.assertEqual(len(pd.read_csv(out / "table_31.csv")), 8)
+            mc = pd.read_csv(out / "table_09.csv").set_index(["K", "M"])
+            self.assertEqual(len(mc), 6)
+            self.assertTrue(mc.n_runs.eq(5).all())
+            self.assertAlmostEqual(mc.loc[(16, 128), "external_accuracy"], 0.587)
+            self.assertEqual(len(pd.read_csv(out / "figure_02a.csv")), 15)
+            self.assertEqual(len(pd.read_csv(out / "figure_02b.csv")), 15)
+
+            lookahead = pd.read_csv(out / "table_07.csv").set_index(
+                ["benchmark", "method"]
+            )
+            for method, width in [
+                ("forward_phi_residual", 0.009),
+                ("max_utility_completion", 0.025),
+            ]:
+                self.assertAlmostEqual(
+                    lookahead.loc[("r4_parity", method), "accuracy_ci95"],
+                    width,
+                    places=3,
+                )
+            trained = (
+                pd.read_csv(out / "table_11.csv")
+                .query("benchmark == 'r4_parity'")
+                .set_index("method")
+            )
+            budgets = pd.read_csv(out / "table_19.csv").set_index(["budget", "method"])
+            self.assertEqual(len(budgets), 12)
+            for method in [
+                "saci_phi_interaction_exact",
+                "grpo_no_shapley",
+                "greedy_voi",
+            ]:
+                self.assertAlmostEqual(
+                    budgets.loc[(4, method), "accuracy_ci95"],
+                    trained.loc[method, "accuracy_ci95"],
+                )
+            self.assertAlmostEqual(
+                budgets.loc[(6, "greedy_voi"), "accuracy_ci95"], 0.038, places=3
+            )
+
+            sampled = pd.read_csv(out / "table_14.csv").set_index("benchmark")
+            self.assertEqual(len(sampled), 14)
+            self.assertTrue(sampled.n_runs.eq(3).all())
+            self.assertTrue(
+                sampled.accuracy.between(
+                    sampled.minimum - 1e-9, sampled.maximum + 1e-9
+                ).all()
+            )
+            self.assertNotIn("accuracy_ci95", sampled)
+            self.assertEqual(sampled.loc["r4_parity", "minimum"], 0.485)
+            self.assertEqual(sampled.loc["r4_parity", "maximum"], 0.940)
 
 
 if __name__ == "__main__":

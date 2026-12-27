@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import numpy as np
+from scipy.stats import t
 
 _REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO / "src"))
@@ -54,7 +55,7 @@ def completion_score(
     n_rollouts: int = 16,
     measure: Callable = conditional_kl_evidence_utility,
 ) -> float:
-    """Use the same full-size completions for both sides of Table 8.
+    """Use the same full-size completions for both sides of Table 7.
 
     Enumerating feature sets still requires sampling their values. The
     maximum is taken over realized scores, not exact expected utilities.
@@ -316,7 +317,7 @@ def main():
                 if len(accs) > 1
                 else 0.0
             )
-            ci95 = 1.96 * sem
+            ci95 = t.ppf(0.975, len(accs) - 1) * sem if len(accs) > 1 else np.nan
             elapsed = time.time() - t0
             print(
                 f"  {method:28s} acc={mean:.3f} +/- {ci95:.3f}  "

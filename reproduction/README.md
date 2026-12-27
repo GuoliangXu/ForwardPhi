@@ -38,33 +38,43 @@ test cases, student answers, trained weights or credentials are included.
 
 ## Reading the tables
 
-Each generated CSV in `outputs/tables` uses the corresponding table number in
-the 34-table manuscript. Split tables use suffixes. We keep one row per method
-or setting instead of typesetting side-by-side columns. A `_ci95` column is
-the half-width, not the standard deviation. We use Student's t across runs,
-except for the normal intervals in Tables 8 and 21. Paired intervals use the
-within-seed differences. The output keeps more digits than the paper.
+Each CSV in `outputs/tables` matches a table number in the 31-table paper.
+Panels have letter suffixes. The CSVs keep more digits than the paper.
+A `_ci95` column gives the half-width of a 95% Student's t interval:
+the sample standard deviation divided by the square root of the number
+of runs, multiplied by the 97.5th percentile with n - 1 degrees of freedom.
+Paired intervals use within-seed differences. For the three-seed study
+in Table 14, the brackets give the observed minimum and maximum instead.
 
 | Tables | Inputs and calculation |
 | --- | --- |
-| 1, 2, 10, 11 | CUBE-NM seed results. The official baselines are archived point estimates, not five-run means. |
-| 3, 7, 9 | Scorer and actor runs use different candidate rules. The reference for the proxy ablations is the proxy scorer. The recorded `immediate` rule uses a class-separation proxy, not exact CMI. |
-| 4, 17, 18 | Direct scoring, separately trained policies and the [adapter runs](#adapter-seeds). Table 4 uses exact public-network synergy. |
-| 5, 22, 27 | Matched per-seed real-data scores. Bank uses AUROC; all other rows use accuracy. Table 22 uses the TAN protocol. |
-| 6, 12 | Direct R4 and CUBE trajectories, and archived CUBE reference conditions. The label-informed reference is diagnostic only. |
-| 8 | Both methods use the same 100 cases per task. Intervals describe scoring variability across seeds. |
-| 13, 16, 21 | Hindsight policy experiments. The B=6 Greedy row of Table 21 is taken from the saved summary because its individual runs are missing. |
-| 14, 15 | Exact public BN comparisons and per-variable credit. The MC-16 values are the earlier estimates, not the values used in Table 4. |
-| 19, 23 | Recorded wall-clock measurements, including trained-policy means in 19a. Timing depends on hardware and caching. |
-| 20 | SAF counts across 99 answers. The Shapley rows evaluate trained policies. MCTS uses 10 simulations per query. |
-| 24, 25, 26 | Validation likelihoods, paired learned-model comparisons and model-selection runs. |
-| 28, 29 | Matched oracle and fitted TAN results, then a separate posterior approximation check. |
-| 30, 31 | Reused full-pool scores for the width sweep, then separate end-to-end Gas Sensor policies. |
-| 32, 33, 34 | Hard feature costs, stopping thresholds and paired differences in accuracy, queries and net utility. |
+| 1, 2, 9, 10 | CUBE-NM: five MC seeds (42 to 46) on the same 200 test cases. Table 9 compares MAP and classifier predictions for six sampling settings. Official baselines in Table 2 are single runs. |
+| 3, 6, 8 | The proxy-shortlist reference comes from [cube_variants.csv](records/cube_variants.csv). The `immediate` row is a class-separation proxy. The optional actors use the proxy scorer as their reference. |
+| 4, 15, 16 | Direct scoring, the separately trained reference in Table 15, and the [adapter runs](#adapter-seeds). |
+| 5, 20, 24 | Matched real-data results. Bank uses AUROC; the other datasets use accuracy. Table 20 uses TAN. |
+| 7 | Both rules use the same 100 cases per task. The intervals capture variation across five scoring seeds. |
+| 11, 14, 19 | Hindsight training. Table 14 covers 14 tasks. For Greedy at B=6 in Table 19 only the [mean and standard error](records/budget_summary_only.csv) survive; the interval uses four degrees of freedom. |
+| 12, 13 | Exact synergy in the top-eight and evaluation pools, and credit for fixed feature sets. The original MC estimates are retained only in the archive. |
+| 17, 21 | Elapsed time, including the trained-policy timings in 17a and credit estimation in ms per trajectory in 21. |
+| 18 | SAF counts across 99 answers. The Shapley rows are trained policies; MCTS uses 10 simulations per query. |
+| 22, 23 | Matched learned CUBE-NM scores and class-conditional mixture fits. The separate validation results for Appendix K.1 are in [context.csv](records/context.csv). |
+| 25, 26 | Oracle and learned public BNs, followed by the inference sensitivity test. |
+| 27, 28 | Shared state scores for width screening and separate end-to-end Gas Sensor trajectories. |
+| 29, 30, 31 | Nonuniform costs, stopping thresholds and paired differences in accuracy, query count and net utility. |
 
-The scripts do not infer missing trials from rounded table entries. Tables 2,
-12, 14, 15, 19, 20 and 21 include archived summaries or exact diagnostics as
-noted above. Regenerating the CSVs does not rerun external baseline training.
+For Figure 2, `tables.py` writes `figure_02a.csv` and `figure_02b.csv`.
+For Figure 6, the [checkpoint summaries](records/learning_curves.csv)
+include the sample standard deviation across five seeds. To plot their
+pointwise intervals after running `tables.py`:
+
+```bash
+python -m pip install matplotlib==3.10.8
+python plot_learning_curves.py outputs/fig_sample_efficiency.pdf
+```
+
+Regenerating these summaries does not rerun training. We use the archived
+measurements for single runs and do not infer missing trials from rounded
+table entries.
 
 ## Synthetic tasks and public networks
 
@@ -87,7 +97,7 @@ pools, including the fixed 12-feature subsets for Insurance and Win95pts.
 The policy runner has an older optional approximate synergy calculation.
 Use `--skip-synergy` there and use `exact` for the paper's diagnostics.
 
-For Table 8, the comparison uses **full-size completions for both methods**.
+For Table 7, the comparison uses **full-size completions for both methods**.
 This reconstruction matches all 60 recorded seed accuracies. One scorer
 uses the best sampled set utility; the other adds gated Shapley credit
 to singleton information gain. The general direct scorer samples multiple
@@ -115,7 +125,7 @@ For each benchmark, all adapters use the same case seeds for a given
 training or policy seed and evaluation batch. The `case_seed_start` column
 is the first case seed. The next `eval_trials - 1` seeds are consecutive.
 The 47 method and task combinations cover 323 batches and 88,900 policy
-trajectories. The descriptive t intervals in Tables 4, 17 and 18 use the
+trajectories. The descriptive t intervals in Tables 4, 15 and 16 use the
 nine or four batch accuracies per row. Batches for a fitted policy share
 one training run. The tables round accuracy to three decimals, rounding
 an exact midpoint up (e.g. 0.8475 becomes 0.848).
@@ -130,7 +140,7 @@ Use the default schedule for these tables. The earlier release at `f60ea53`
 reused some training seeds during evaluation. Its schedule is available
 only for auditing via `--legacy-seeds` (formerly `--paper-seeds`).
 The table script accepts only records marked `disjoint`.
-For the adapter columns in Table 19A, we ran the following timing command
+For the adapter columns in Table 17A, we ran the following timing command
 separately, one method at a time:
 
 ```bash
@@ -141,7 +151,7 @@ python -m experiments.diagnostics --methods gdfs_learned_cmi,xrank_style,aco_emp
 
 ```bash
 python -m experiments.policies --benches r4_parity,pair_d3,pair_d4,deep_chain_n6,strong_confounded,child --methods saci_phi_interaction_exact,saci_phi_exact,grpo_no_shapley,greedy_voi --seeds 5 --eval-trials 300 --skip-synergy --out-dir outputs/hindsight
-python -m experiments.policies --benches r4_parity,pair_d3,pair_d6,pair_d8,deep_chain_n6,multiclass_k6,insurance_top12,win95pts_top12 --methods saci_phi_sampled,grpo_no_shapley,greedy_voi --shapley-permutations 32 --seeds 3 --eval-trials 200 --skip-synergy --out-dir outputs/sampled
+python -m experiments.policies --benches r4_parity,pair_d3,pair_d6,pair_d8,deep_chain_n6,deep_chain_n8,strong_confounded,multiclass_k6,asia,child,insurance_top12,alarm_top12,win95pts_top12,hailfinder_top12 --methods saci_phi_sampled,grpo_no_shapley,greedy_voi,random --shapley-permutations 32 --seeds 3 --eval-trials 200 --skip-synergy --out-dir outputs/sampled
 python -m experiments.budget_sweep
 python -m experiments.sample_efficiency
 python -m experiments.diagnostics --out-dir outputs/timing
@@ -152,6 +162,11 @@ python -m experiments.particles
 python -m experiments.nonuniform_cost
 python -m experiments.stopping --benchmarks r4,child --cost-thresholds 0,0.005,0.01,0.05
 ```
+
+For the cost experiments, each seed `s` from 0 to 4 gives 300 cases.
+Nonuniform costs use case seed `500000 + s`, and adaptive stopping uses
+`800000 + s`. For case `i` (counting from zero), every method and threshold
+uses acquisition seed `1000000 * s + i`.
 
 ## UCI data
 

@@ -1,4 +1,4 @@
-"""Vary the R4 query budget for the trained policy."""
+"""Measure R4 and pair_d3 accuracy across training checkpoints (Figure 6)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t
 
 _REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO / "src"))
@@ -173,7 +174,7 @@ def main():
         .reset_index()
     )
     summary["se"] = summary["std"] / np.sqrt(summary["count"])
-    summary["ci95"] = 1.96 * summary["se"]
+    summary["ci95"] = t.ppf(0.975, summary["count"] - 1) * summary["se"]
     summary.to_csv(out_dir / "summary.csv", index=False)
     print(f"\nSaved -> {out_dir}")
 

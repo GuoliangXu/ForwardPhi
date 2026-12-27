@@ -1,4 +1,4 @@
-"""Exact budgeted synergy (Tables 4, 14) and expected Shapley credit (Table 15)."""
+"""Exact budgeted synergy (Tables 4, 12) and expected Shapley credit (Table 13)."""
 
 import argparse
 import csv

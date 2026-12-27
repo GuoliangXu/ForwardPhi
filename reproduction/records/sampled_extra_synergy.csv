@@ -1,0 +1,5 @@
+benchmark,budget,max_synergy,synergy_mc_samples
+deep_chain_n8,3,0.0,0
+asia,3,0.0365979583070648,0
+alarm_top12,4,0.1793769974398401,12
+hailfinder_top12,4,0.1401620636320091,12

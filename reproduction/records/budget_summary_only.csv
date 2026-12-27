@@ -1,2 +1,2 @@
-benchmark,budget,method,n_runs,accuracy,accuracy_ci95
-r4_parity,6,greedy_voi,5,0.49000000000000005,0.02661882374895214
+benchmark,budget,method,n_runs,accuracy,accuracy_se
+r4_parity,6,greedy_voi,5,0.49000000000000005,0.013581032524975582
